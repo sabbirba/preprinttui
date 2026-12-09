@@ -79,6 +79,12 @@ Precompiled standalone binaries for Windows (`x86_64`), Linux (`x86_64-unknown-l
 preprinttui
 ```
 
+Set `PREPRINTTUI_URL` to use another API address, for example the API's internal address when running on the same server:
+
+```bash
+PREPRINTTUI_URL=http://10.0.0.5:3000 preprinttui
+```
+
 ---
 
 ### Authentication Workflow

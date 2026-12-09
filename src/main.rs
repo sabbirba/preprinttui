@@ -44,7 +44,10 @@ USAGE:
 
 FLAGS:
     -h, --help       Print help information
-    -v, --version    Print version information";
+    -v, --version    Print version information
+
+ENVIRONMENT:
+    PREPRINTTUI_URL  API address (default https://api.preconnect.app)";
 
 struct FetchReq {
     worker_key: Option<String>,

@@ -9,12 +9,27 @@ use reqwest::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
-use std::{cell::Cell, collections::HashMap, net::IpAddr, path::PathBuf, time::Instant};
+use std::{
+    cell::Cell,
+    collections::HashMap,
+    net::IpAddr,
+    path::PathBuf,
+    sync::LazyLock,
+    time::Instant,
+};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::types::{HistoryEntry, IpInfo, PrintStats, SseInit, WorkerInfo};
 
 const DEFAULT_URL: &str = "https://api.preconnect.app";
+
+static API_URL: LazyLock<String> = LazyLock::new(|| {
+    std::env::var("PREPRINTTUI_URL")
+        .ok()
+        .map(|url| url.trim().trim_end_matches('/').to_string())
+        .filter(|url| !url.is_empty())
+        .unwrap_or_else(|| DEFAULT_URL.to_string())
+});
 const KEYRING_SERVICE: &str = "preprinttui";
 const KEYRING_WORKER_KEY: &str = "worker_key";
 const KEYRING_PASSWORD: &str = "password";
@@ -390,7 +405,7 @@ pub struct Cached<T> {
 impl<T: DeserializeOwned> Cached<T> {
     async fn refresh(&mut self, client: &Client, headers: &HeaderMap, path: &str) -> bool {
         let mut request = client
-            .get(format!("{DEFAULT_URL}{path}"))
+            .get(format!("{}{path}", API_URL.as_str()))
             .headers(headers.clone());
         if let Some(etag) = &self.etag {
             request = request.header(IF_NONE_MATCH, etag);
@@ -681,7 +696,7 @@ pub async fn read_events(
 ) -> anyhow::Result<()> {
     let headers = make_headers(worker_key, password);
     let mut response = client
-        .get(format!("{DEFAULT_URL}/print/events"))
+        .get(format!("{}/print/events", API_URL.as_str()))
         .headers(headers)
         .send()
         .await?;

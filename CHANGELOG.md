@@ -2,6 +2,10 @@
 
 Active since `0.1.0`.
 
+### 0.1.17
+
+- `PREPRINTTUI_URL` sets the API address (default `https://api.preconnect.app`), so it can reach the API directly on its own server.
+
 ### 0.1.16
 
 - Removed the local student list. Jobs show student IDs only and no student data is kept on disk.
