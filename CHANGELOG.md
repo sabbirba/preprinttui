@@ -2,6 +2,11 @@
 
 Active since `0.1.0`.
 
+### 0.1.18
+
+- Updated ratatui to 0.30 and crossterm to 0.29.
+- Updated rustls to 0.23.49 and lru to 0.18, which fixes the open security alerts for both.
+
 ### 0.1.17
 
 - `PREPRINTTUI_URL` sets the API address (default `https://api.preconnect.app`), so it can reach the API directly on its own server.
