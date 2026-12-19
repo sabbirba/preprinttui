@@ -594,6 +594,18 @@ fn worker_status(worker: &WorkerInfo) -> Span<'static> {
     }
 }
 
+fn worker_jobs(w: &WorkerInfo) -> Span<'static> {
+    Span::styled(w.jobs_completed.unwrap_or(0).to_string(), LIGHT_GREEN)
+}
+
+fn worker_conns(w: &WorkerInfo) -> Span<'static> {
+    Span::styled(w.connections.unwrap_or(1).to_string(), WHITE)
+}
+
+fn job_size(h: &HistoryEntry) -> Span<'static> {
+    Span::styled(fmt_bytes(h.size_bytes.unwrap_or(0)), WHITE)
+}
+
 fn worker_columns() -> [Column<WorkerInfo>; 8] {
     [
         Column {
@@ -624,13 +636,13 @@ fn worker_columns() -> [Column<WorkerInfo>; 8] {
             min_width: 0,
             title: "JOBS",
             width: Constraint::Fill(10),
-            cell: |w| Span::styled(w.jobs_completed.unwrap_or(0).to_string(), LIGHT_GREEN),
+            cell: worker_jobs,
         },
         Column {
             min_width: 55,
             title: "CONNS",
             width: Constraint::Fill(8),
-            cell: |w| Span::styled(w.connections.unwrap_or(1).to_string(), WHITE),
+            cell: worker_conns,
         },
         Column {
             min_width: 90,
@@ -655,16 +667,8 @@ fn worker_details(w: &WorkerInfo) -> Vec<Detail<'_>> {
             Span::styled(w.id.as_deref().unwrap_or("?"), BOLD),
         ),
         (0, "Status", worker_status(w)),
-        (
-            0,
-            "Jobs",
-            Span::styled(w.jobs_completed.unwrap_or(0).to_string(), LIGHT_GREEN),
-        ),
-        (
-            0,
-            "Conns",
-            Span::styled(w.connections.unwrap_or(1).to_string(), WHITE),
-        ),
+        (0, "Jobs", worker_jobs(w)),
+        (0, "Conns", worker_conns(w)),
         (
             75,
             "IP",
@@ -712,7 +716,7 @@ fn history_columns() -> [Column<HistoryEntry>; 6] {
             min_width: 60,
             title: "SIZE",
             width: Constraint::Fill(14),
-            cell: |h| Span::styled(fmt_bytes(h.size_bytes.unwrap_or(0)), WHITE),
+            cell: job_size,
         },
         Column {
             min_width: 0,
@@ -745,11 +749,7 @@ fn history_details(h: &HistoryEntry) -> Vec<Detail<'_>> {
                 GREEN.add_modifier(Modifier::BOLD),
             ),
         ),
-        (
-            70,
-            "Size",
-            Span::styled(fmt_bytes(h.size_bytes.unwrap_or(0)), WHITE),
-        ),
+        (70, "Size", job_size(h)),
         (
             90,
             "IP",
@@ -906,10 +906,6 @@ fn with_code(name: Option<&String>, code: Option<&String>) -> Option<String> {
 
 fn ip_info_rows(ip: &str, info: &IpInfo) -> Vec<[Field; 2]> {
     let place = |lat: Option<f64>, lon: Option<f64>| Some(format!("{:.4}, {:.4}", lat?, lon?));
-    let timezone = match (&info.timezone.id, &info.timezone.utc) {
-        (Some(id), Some(utc)) => Some(format!("{id} ({utc})")),
-        (id, _) => id.clone(),
-    };
     vec![
         [
             (
@@ -937,7 +933,10 @@ fn ip_info_rows(ip: &str, info: &IpInfo) -> Vec<[Field; 2]> {
             ("Domain", info.connection.domain.clone()),
         ],
         [
-            ("Timezone", timezone),
+            (
+                "Timezone",
+                with_code(info.timezone.id.as_ref(), info.timezone.utc.as_ref()),
+            ),
             ("Lat/Lon", place(info.latitude, info.longitude)),
         ],
         [

@@ -62,9 +62,7 @@ impl Tab {
             Self::Search => Self::History,
         }
     }
-}
 
-impl Tab {
     pub fn list(self) -> List {
         match self {
             Self::Workers => List::Workers,
@@ -392,7 +390,7 @@ fn matches_query(query: &str, fields: &[Option<&str>]) -> bool {
 }
 
 #[derive(Default)]
-pub struct Cached<T> {
+struct Cached<T> {
     etag: Option<String>,
     data: Option<T>,
 }
@@ -452,12 +450,6 @@ impl HttpCache {
         }
     }
 
-    async fn refresh_history(&mut self, client: &Client, headers: &HeaderMap) -> bool {
-        self.history
-            .refresh(client, headers, "/print/history")
-            .await
-    }
-
     fn apply_job(&mut self, event: &str, mut job: HistoryEntry) {
         let id = job.display_id();
         let history = self.history.data.get_or_insert_with(Vec::new);
@@ -472,10 +464,6 @@ impl HttpCache {
         } else if let Some(entry) = history.iter_mut().find(|entry| entry.display_id() == id) {
             entry.status = Some(event.trim_start_matches("job_").to_string());
         }
-    }
-
-    async fn refresh_queue(&mut self, client: &Client, headers: &HeaderMap) -> bool {
-        self.queue.refresh(client, headers, "/print/queue").await
     }
 }
 
@@ -613,9 +601,12 @@ pub async fn fetch_update(
         .refresh(client, &headers, "/print/active")
         .await;
     if history_stale {
-        unauthorized |= cache.refresh_history(client, &headers).await;
+        unauthorized |= cache
+            .history
+            .refresh(client, &headers, "/print/history")
+            .await;
     }
-    unauthorized |= cache.refresh_queue(client, &headers).await;
+    unauthorized |= cache.queue.refresh(client, &headers, "/print/queue").await;
 
     let (workers, history, queue) = if unauthorized {
         (Some(Vec::new()), Some(Vec::new()), Some(Vec::new()))

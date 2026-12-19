@@ -16,7 +16,7 @@ Fast, interactive Terminal User Interface (TUI) for the [PreConnect](https://git
 
 ### Overview
 
-`preprinttui` is a standalone, ultra-fast terminal dashboard inspired by [Charm](https://charm.land/) and [Bubble Tea](https://github.com/charmbracelet/bubbletea) to monitor and inspect the PreConnect printer swarm in real time. It connects directly with the PreConnect printer endpoints (`/print/stats`, `/print/active`, `/print/history`) to deliver live telemetry, active worker relay status, and instant searchable print records.
+`preprinttui` is a standalone, ultra-fast terminal dashboard inspired by [Charm](https://charm.land/) and [Bubble Tea](https://github.com/charmbracelet/bubbletea) to monitor and inspect the PreConnect printer swarm in real time. It connects directly with the PreConnect printer endpoints (`/print/stats`, `/print/active`, `/print/queue`, `/print/history`, `/print/events`) to deliver live telemetry, active worker relay status, and instant searchable print records.
 
 ### Features
 
@@ -25,7 +25,7 @@ Fast, interactive Terminal User Interface (TUI) for the [PreConnect](https://git
 - **Parallel Async Concurrency**: Concurrent multi-endpoint fetching via `tokio::join!` cutting round-trip latency in half.
 - **Dedicated Search Tab & Live Search**: Search across active cluster workers and job history with real-time query matching directly in the tab row.
 - **Adaptive Inspector Card**: Dynamically responsive bottom inspector card preventing any row overflow or clipping across all terminal widths.
-- **Cross-Platform Secure Storage**: Zero-plaintext secret management via OS keychain (macOS Keychain, Linux Secret Service, Windows Credential Manager) with fallback to restricted user-only files (`0600`).
+- **Cross-Platform Secure Storage**: Zero-plaintext secret management via the OS keychain (macOS Keychain, Windows Credential Manager); Linux and any keychain failure fall back to a restricted user-only file (`0600`).
 - **Single-Word Interface**: Clean, clutter-free minimalist typography.
 
 ---

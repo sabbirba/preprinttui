@@ -23,7 +23,6 @@ pub struct PrintStats {
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-#[allow(dead_code)]
 pub struct WorkerInfo {
     pub id: Option<String>,
     pub ip: Option<String>,
@@ -39,7 +38,6 @@ pub struct WorkerInfo {
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-#[allow(dead_code)]
 pub struct HistoryEntry {
     pub id: Option<serde_json::Value>,
     pub queue_id: Option<serde_json::Value>,
