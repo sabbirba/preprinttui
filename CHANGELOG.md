@@ -2,6 +2,11 @@
 
 Active since `0.1.0`.
 
+### 0.1.19
+
+- Trimmed the tokio build to the features the app uses, so it compiles a little lighter.
+- Merged repeated table-cell code and dropped stale lines from the docs. No change to how the app behaves.
+
 ### 0.1.18
 
 - Updated ratatui to 0.30 and crossterm to 0.29.
