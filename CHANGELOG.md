@@ -2,6 +2,10 @@
 
 Active since `0.1.0`.
 
+### 0.1.20
+
+- The app now sends a `preprinttui/<version>` User-Agent on its requests, so it is no longer blocked by the bot challenge when run from a server or other datacenter network.
+
 ### 0.1.19
 
 - Trimmed the tokio build to the features the app uses, so it compiles a little lighter.

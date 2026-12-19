@@ -254,6 +254,7 @@ fn handle_click(app: &mut App, pos: Position, screen: Rect, tx: &Requests) {
 
 fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
+        .user_agent(concat!("preprinttui/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(5))
         .tcp_nodelay(true)
         .tcp_keepalive(Some(Duration::from_secs(60)))
