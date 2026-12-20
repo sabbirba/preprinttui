@@ -49,6 +49,8 @@ brew upgrade preprinttui
 curl -fsSL https://raw.githubusercontent.com/sabbirba/preprinttui/main/install.sh | bash
 ```
 
+This also installs a `ppt` shortcut, so you can start it with either `preprinttui` or `ppt`.
+
 #### Cargo
 
 ```bash

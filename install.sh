@@ -48,10 +48,12 @@ chmod +x "$TMP_DIR/preprinttui"
 
 if [ -w "$INSTALL_DIR" ]; then
   mv "$TMP_DIR/preprinttui" "$INSTALL_DIR/preprinttui"
+  ln -sf preprinttui "$INSTALL_DIR/ppt"
 else
   echo "Installing to $INSTALL_DIR (requires sudo)..."
   sudo mv "$TMP_DIR/preprinttui" "$INSTALL_DIR/preprinttui"
+  sudo ln -sf preprinttui "$INSTALL_DIR/ppt"
 fi
 
-echo "Successfully installed preprinttui to $INSTALL_DIR/preprinttui"
-echo "Run 'preprinttui' to start."
+echo "Successfully installed preprinttui (with 'ppt' shortcut) to $INSTALL_DIR"
+echo "Run 'preprinttui' or 'ppt' to start."
