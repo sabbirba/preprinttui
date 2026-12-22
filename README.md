@@ -39,6 +39,7 @@ brew install sabbirba/tap/preprinttui
 ```
 
 To update anytime:
+
 ```bash
 brew upgrade preprinttui
 ```
@@ -106,22 +107,22 @@ PREPRINTTUI_URL=http://10.0.0.5:3000 preprinttui
 
 ### Keyboard Controls
 
-| Key | Action |
-|---|---|
-| `1` | Switch to **Workers** tab |
-| `2` | Switch to **Queue** tab |
-| `3` | Switch to **History** tab |
-| `4` | Switch to **Search** tab |
-| `Tab` / `l` / `Right` | Cycle forward through tabs |
-| `BackTab` / `h` / `Left` | Cycle backward through tabs |
-| `j` / `Down` | Move selection down |
-| `k` / `Up` | Move selection up |
-| `/` | Open live **Search** on active view |
-| `e` / `c` | Open **Password** modal |
-| `x` | **Clear** credentials from storage |
-| `r` | Trigger **Refresh** |
-| `a` | Toggle **Auto-refresh** |
-| `q` / `Ctrl+C` | **Quit** |
+| Key                      | Action                              |
+| ------------------------ | ----------------------------------- |
+| `1`                      | Switch to **Workers** tab           |
+| `2`                      | Switch to **Queue** tab             |
+| `3`                      | Switch to **History** tab           |
+| `4`                      | Switch to **Search** tab            |
+| `Tab` / `l` / `Right`    | Cycle forward through tabs          |
+| `BackTab` / `h` / `Left` | Cycle backward through tabs         |
+| `j` / `Down`             | Move selection down                 |
+| `k` / `Up`               | Move selection up                   |
+| `/`                      | Open live **Search** on active view |
+| `e` / `c`                | Open **Password** modal             |
+| `x`                      | **Clear** credentials from storage  |
+| `r`                      | Trigger **Refresh**                 |
+| `a`                      | Toggle **Auto-refresh**             |
+| `q` / `Ctrl+C`           | **Quit**                            |
 
 ---
 
