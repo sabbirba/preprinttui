@@ -13,17 +13,23 @@ categories = ["command-line-utilities"]
 edition = "2024"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 base64 = "0.23.1"
-chrono = "0.4.40"
+chrono = "0.4.46"
 crossterm = "0.29.0"
 ratatui = "0.30.2"
-reqwest = { version = "0.13.4", features = ["json", "rustls", "gzip", "brotli"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-keyring = { version = "3.3", features = ["apple-native", "windows-native"] }
-dirs = "6.0"
-tokio = { version = "1.43.0", features = ["macros", "rt-multi-thread", "sync", "time"] }
+reqwest = { version = "0.13.5", features = ["json", "rustls", "gzip", "brotli"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+keyring-core = "1.1.0"
+dirs = "7.0.0"
+tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = { version = "1.1.0", default-features = false }
 
 [lints.clippy]
 unwrap_used = "deny"

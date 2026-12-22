@@ -1,6 +1,6 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use chrono::{DateTime, Local};
-use keyring::Entry;
+use keyring_core::Entry;
 use ratatui::layout::Rect;
 use reqwest::{
     Client, StatusCode,
@@ -426,6 +426,11 @@ impl<T: DeserializeOwned> Cached<T> {
     }
 }
 
+pub enum Update {
+    Unauthorized,
+    Message(String),
+}
+
 #[derive(Default)]
 pub struct HttpCache {
     stats: Cached<PrintStats>,
@@ -441,12 +446,18 @@ impl HttpCache {
 
     fn history_is_stale(&self, previous_last_job: Option<u64>) -> bool {
         match (&self.stats.data, &self.history.data) {
-            (_, None) => true,
             (Some(stats), Some(history)) => {
                 stats.history_count.unwrap_or(0) != history.len()
                     || stats.last_job_at != previous_last_job
             }
-            (None, Some(_)) => false,
+            _ => false,
+        }
+    }
+
+    pub fn apply(&mut self, update: Update) -> Option<RefreshData> {
+        match update {
+            Update::Unauthorized => Some(RefreshData::unauthorized()),
+            Update::Message(message) => handle_event(self, &message),
         }
     }
 
@@ -526,7 +537,21 @@ fn store_secret(name: &str, value: Option<&str>) -> bool {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn open_keychain() -> keyring_core::Result<()> {
+    keyring_core::set_default_store(apple_native_keyring_store::keychain::Store::new()?);
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn open_keychain() -> keyring_core::Result<()> {
+    keyring_core::set_default_store(windows_native_keyring_store::Store::new()?);
+    Ok(())
+}
+
 fn load_saved_credentials() -> (Option<String>, Option<String>) {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    let _ = open_keychain();
     let legacy = std::fs::read_to_string(legacy_creds_path()).ok();
     let stored: StoredCreds = legacy
         .as_deref()
@@ -565,7 +590,7 @@ fn save_credentials(worker_key: Option<&str>, password: Option<&str>) {
     }
 }
 
-fn make_headers(worker_key: Option<&str>, password: Option<&str>) -> HeaderMap {
+pub fn make_headers(worker_key: Option<&str>, password: Option<&str>) -> HeaderMap {
     let worker_key = worker_key.filter(|k| !k.trim().is_empty());
     let basic = password
         .filter(|p| !p.trim().is_empty())
@@ -586,27 +611,32 @@ fn make_headers(worker_key: Option<&str>, password: Option<&str>) -> HeaderMap {
 
 pub async fn fetch_update(
     client: &Client,
-    worker_key: Option<&str>,
-    password: Option<&str>,
+    headers: &HeaderMap,
     cache: &mut HttpCache,
 ) -> RefreshData {
     let start = Instant::now();
     let previous_last_job = cache.last_job_at();
-    let headers = make_headers(worker_key, password);
+    let first_history = cache.history.data.is_none();
 
-    let mut unauthorized = cache.stats.refresh(client, &headers, "/print/stats").await;
-    let history_stale = cache.history_is_stale(previous_last_job);
-    unauthorized |= cache
-        .workers
-        .refresh(client, &headers, "/print/active")
-        .await;
-    if history_stale {
+    let (stats, workers, queue, history) = tokio::join!(
+        cache.stats.refresh(client, headers, "/print/stats"),
+        cache.workers.refresh(client, headers, "/print/active"),
+        cache.queue.refresh(client, headers, "/print/queue"),
+        async {
+            first_history
+                && cache
+                    .history
+                    .refresh(client, headers, "/print/history")
+                    .await
+        },
+    );
+    let mut unauthorized = stats || workers || queue || history;
+    if !first_history && cache.history_is_stale(previous_last_job) {
         unauthorized |= cache
             .history
-            .refresh(client, &headers, "/print/history")
+            .refresh(client, headers, "/print/history")
             .await;
     }
-    unauthorized |= cache.queue.refresh(client, &headers, "/print/queue").await;
 
     let (workers, history, queue) = if unauthorized {
         (Some(Vec::new()), Some(Vec::new()), Some(Vec::new()))
@@ -675,21 +705,18 @@ fn handle_event(cache: &mut HttpCache, message: &str) -> Option<RefreshData> {
 
 pub async fn read_events(
     client: &Client,
-    worker_key: Option<&str>,
-    password: Option<&str>,
-    tx_data: &UnboundedSender<RefreshData>,
-    cache: &mut HttpCache,
+    headers: &HeaderMap,
+    tx: &UnboundedSender<Update>,
 ) -> anyhow::Result<()> {
-    let headers = make_headers(worker_key, password);
     let mut response = client
         .get(format!("{}/print/events", API_URL.as_str()))
-        .headers(headers)
+        .headers(headers.clone())
         .send()
         .await?;
 
     let status = response.status();
     if status == StatusCode::UNAUTHORIZED {
-        let _ = tx_data.send(RefreshData::unauthorized());
+        let _ = tx.send(Update::Unauthorized);
     }
     if !status.is_success() {
         anyhow::bail!("events stream returned {status}");
@@ -700,9 +727,7 @@ pub async fn read_events(
         buffer.push_str(&String::from_utf8_lossy(&chunk));
         while let Some(end) = buffer.find("\n\n") {
             let message: String = buffer.drain(..end + 2).collect();
-            if let Some(update) = handle_event(cache, &message) {
-                let _ = tx_data.send(update);
-            }
+            let _ = tx.send(Update::Message(message));
         }
     }
 

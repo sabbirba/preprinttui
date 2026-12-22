@@ -16,14 +16,21 @@ use ratatui::{
     backend::CrosstermBackend,
     layout::{Position, Rect},
 };
+use reqwest::header::HeaderMap;
 use std::{
     io,
     time::{Duration, Instant},
 };
-use tokio::sync::mpsc::{self, UnboundedSender};
+use tokio::{
+    sync::mpsc::{self, UnboundedReceiver, UnboundedSender},
+    task::JoinHandle,
+};
 
 use crate::{
-    app::{App, HttpCache, List, RefreshData, Tab, fetch_update, lookup_ip, read_events},
+    app::{
+        App, HttpCache, List, RefreshData, Tab, Update, fetch_update, lookup_ip, make_headers,
+        read_events,
+    },
     types::IpInfo,
     ui::{
         auth_hint_at, auth_modal_area, footer_key_at, inspector_max_scroll, inspector_modal_area,
@@ -62,6 +69,10 @@ impl FetchReq {
             password: app.password.clone(),
             auto_refresh: app.auto_refresh,
         }
+    }
+
+    fn headers(&self) -> HeaderMap {
+        make_headers(self.worker_key.as_deref(), self.password.as_deref())
     }
 }
 
@@ -256,12 +267,36 @@ fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent(concat!("preprinttui/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(5))
+        .read_timeout(Duration::from_secs(60))
         .tcp_nodelay(true)
         .tcp_keepalive(Some(Duration::from_secs(60)))
         .pool_idle_timeout(Some(Duration::from_secs(90)))
         .pool_max_idle_per_host(8)
         .build()
         .unwrap_or_default()
+}
+
+async fn stream_events(client: reqwest::Client, headers: HeaderMap, tx: UnboundedSender<Update>) {
+    let mut backoff = MIN_STREAM_RETRY;
+    loop {
+        let started = Instant::now();
+        let _ = read_events(&client, &headers, &tx).await;
+        if started.elapsed() >= HEALTHY_STREAM {
+            backoff = MIN_STREAM_RETRY;
+        } else {
+            backoff = (backoff * 2).min(MAX_STREAM_RETRY);
+            tokio::time::sleep(backoff).await;
+        }
+    }
+}
+
+fn spawn_stream(
+    client: &reqwest::Client,
+    headers: &HeaderMap,
+) -> (JoinHandle<()>, UnboundedReceiver<Update>) {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let task = tokio::spawn(stream_events(client.clone(), headers.clone(), tx));
+    (task, rx)
 }
 
 fn spawn_fetcher(
@@ -272,41 +307,30 @@ fn spawn_fetcher(
     let (tx_req, mut rx_req) = mpsc::unbounded_channel::<FetchReq>();
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(REFRESH_INTERVAL_SECS));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut cache = HttpCache::default();
         let mut last = initial;
-        let mut stream_at = tokio::time::Instant::now();
-        let mut backoff = MIN_STREAM_RETRY;
+        let mut headers = last.headers();
+        let (mut stream, mut rx_event) = spawn_stream(&client, &headers);
 
         loop {
-            let fetch_now = tokio::select! {
+            let data = tokio::select! {
                 Some(req) = rx_req.recv() => {
                     if last.worker_key != req.worker_key || last.password != req.password {
                         cache = HttpCache::default();
+                        headers = req.headers();
+                        stream.abort();
+                        (stream, rx_event) = spawn_stream(&client, &headers);
                     }
                     last = req;
-                    true
+                    Some(fetch_update(&client, &headers, &mut cache).await)
                 }
-                healthy = async {
-                    tokio::time::sleep_until(stream_at).await;
-                    let started = tokio::time::Instant::now();
-                    let res = read_events(&client, last.worker_key.as_deref(), last.password.as_deref(), &tx_data, &mut cache).await;
-                    res.is_ok() && started.elapsed() >= HEALTHY_STREAM
-                } => {
-                    backoff = if healthy { MIN_STREAM_RETRY } else { (backoff * 2).min(MAX_STREAM_RETRY) };
-                    stream_at = tokio::time::Instant::now() + if healthy { Duration::ZERO } else { backoff };
-                    false
+                Some(update) = rx_event.recv() => cache.apply(update),
+                _ = interval.tick(), if last.auto_refresh => {
+                    Some(fetch_update(&client, &headers, &mut cache).await)
                 }
-                _ = interval.tick() => last.auto_refresh,
             };
-
-            if fetch_now {
-                let data = fetch_update(
-                    &client,
-                    last.worker_key.as_deref(),
-                    last.password.as_deref(),
-                    &mut cache,
-                )
-                .await;
+            if let Some(data) = data {
                 let _ = tx_data.send(data);
             }
         }
@@ -337,7 +361,6 @@ async fn main() -> Result<()> {
     let client = http_client();
     let tx_req = spawn_fetcher(client.clone(), FetchReq::from_app(&app), tx_data);
     let (tx_lookup, mut rx_lookup) = mpsc::unbounded_channel::<(String, Result<IpInfo, String>)>();
-    request(&app, &tx_req);
 
     enable_raw_mode()?;
     let mut stdout = io::stdout();
@@ -357,13 +380,15 @@ async fn main() -> Result<()> {
             app.ip_lookups.insert(ip, Some(result));
             dirty = true;
         }
-        for ip in app.ips_to_preload() {
-            app.ip_lookups.insert(ip.clone(), None);
-            let (client, tx) = (client.clone(), tx_lookup.clone());
-            tokio::spawn(async move {
-                let result = lookup_ip(&client, &ip).await;
-                let _ = tx.send((ip, result));
-            });
+        if dirty {
+            for ip in app.ips_to_preload() {
+                app.ip_lookups.insert(ip.clone(), None);
+                let (client, tx) = (client.clone(), tx_lookup.clone());
+                tokio::spawn(async move {
+                    let result = lookup_ip(&client, &ip).await;
+                    let _ = tx.send((ip, result));
+                });
+            }
         }
 
         if dirty || app.is_animating() || last_draw.elapsed() >= CLOCK_REDRAW {
